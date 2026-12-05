@@ -613,6 +613,7 @@ date,market,region,asset_class,frequency,contract,price,currency,unit
 2026-12-03,JEPX_KANSAI,Kansai,Power,daily,day-ahead physical,23.777916666666666,JPY,JPY/kWh
 2026-12-04,JEPX_KANSAI,Kansai,Power,daily,day-ahead physical,22.45875,JPY,JPY/kWh
 2026-12-05,JEPX_KANSAI,Kansai,Power,daily,day-ahead physical,12.193958333333333,JPY,JPY/kWh
+2026-12-06,JEPX_KANSAI,Kansai,Power,daily,day-ahead physical,10.649166666666668,JPY,JPY/kWh
 2025-04-01,JEPX_SYSTEM,Japan,Power,daily,day-ahead physical,14.369791666666666,JPY,JPY/kWh
 2025-04-02,JEPX_SYSTEM,Japan,Power,daily,day-ahead physical,12.621458333333337,JPY,JPY/kWh
 2025-04-03,JEPX_SYSTEM,Japan,Power,daily,day-ahead physical,13.452708333333335,JPY,JPY/kWh
@@ -1227,6 +1228,7 @@ date,market,region,asset_class,frequency,contract,price,currency,unit
 2026-12-03,JEPX_SYSTEM,Japan,Power,daily,day-ahead physical,24.461041666666674,JPY,JPY/kWh
 2026-12-04,JEPX_SYSTEM,Japan,Power,daily,day-ahead physical,21.76770833333333,JPY,JPY/kWh
 2026-12-05,JEPX_SYSTEM,Japan,Power,daily,day-ahead physical,20.071875000000002,JPY,JPY/kWh
+2026-12-06,JEPX_SYSTEM,Japan,Power,daily,day-ahead physical,21.47875,JPY,JPY/kWh
 2025-04-01,JEPX_TOKYO,Tokyo,Power,daily,day-ahead physical,16.869374999999998,JPY,JPY/kWh
 2025-04-02,JEPX_TOKYO,Tokyo,Power,daily,day-ahead physical,16.125208333333333,JPY,JPY/kWh
 2025-04-03,JEPX_TOKYO,Tokyo,Power,daily,day-ahead physical,17.237083333333327,JPY,JPY/kWh
@@ -1841,3 +1843,4 @@ date,market,region,asset_class,frequency,contract,price,currency,unit
 2026-12-03,JEPX_TOKYO,Tokyo,Power,daily,day-ahead physical,24.94541666666667,JPY,JPY/kWh
 2026-12-04,JEPX_TOKYO,Tokyo,Power,daily,day-ahead physical,24.454375000000002,JPY,JPY/kWh
 2026-12-05,JEPX_TOKYO,Tokyo,Power,daily,day-ahead physical,22.208125,JPY,JPY/kWh
+2026-12-06,JEPX_TOKYO,Tokyo,Power,daily,day-ahead physical,26.24666666666667,JPY,JPY/kWh
