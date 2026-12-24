@@ -1,5 +1,4 @@
 date,market,region,station,temperature_mean_c,temperature_max_c,temperature_min_c,cooling_degree_day,heating_degree_day,source,source_note
-2023-12-18,KANSAI_TEMP,Kansai,Kansai / Osaka,3.5,8.6,-0.5,0.0,14.5,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2023-12-19,KANSAI_TEMP,Kansai,Kansai / Osaka,5.1,7.5,2.7,0.0,12.9,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2023-12-20,KANSAI_TEMP,Kansai,Kansai / Osaka,6.1,10.9,1.4,0.0,11.9,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2023-12-21,KANSAI_TEMP,Kansai,Kansai / Osaka,3.5,5.5,-0.1,0.0,14.5,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
@@ -1096,7 +1095,7 @@ date,market,region,station,temperature_mean_c,temperature_max_c,temperature_min_
 2026-12-16,KANSAI_TEMP,Kansai,Kansai / Osaka,8.9,12.8,5.7,0.0,9.1,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2026-12-17,KANSAI_TEMP,Kansai,Kansai / Osaka,11.5,14.2,8.3,0.0,6.5,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2026-12-18,KANSAI_TEMP,Kansai,Kansai / Osaka,10.7,13.6,7.6,0.0,7.300000000000001,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
-2023-12-18,TOKYO_TEMP,Tokyo,Tokyo,4.3,10.2,0.2,0.0,13.7,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
+2026-12-19,KANSAI_TEMP,Kansai,Kansai / Osaka,10.0,13.3,6.9,0.0,8.0,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2023-12-19,TOKYO_TEMP,Tokyo,Tokyo,4.4,8.9,1.4,0.0,13.6,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2023-12-20,TOKYO_TEMP,Tokyo,Tokyo,6.2,11.5,2.1,0.0,11.8,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2023-12-21,TOKYO_TEMP,Tokyo,Tokyo,4.8,10.1,-0.3,0.0,13.2,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
@@ -2193,3 +2192,4 @@ date,market,region,station,temperature_mean_c,temperature_max_c,temperature_min_
 2026-12-16,TOKYO_TEMP,Tokyo,Tokyo,5.8,7.5,4.5,0.0,12.2,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2026-12-17,TOKYO_TEMP,Tokyo,Tokyo,6.1,7.6,5.0,0.0,11.9,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
 2026-12-18,TOKYO_TEMP,Tokyo,Tokyo,9.1,16.7,3.8,0.0,8.9,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
+2026-12-19,TOKYO_TEMP,Tokyo,Tokyo,9.1,12.3,7.1,0.0,8.9,open_meteo_archive,Open-Meteo Historical Weather API daily temperature; verify station/grid basis for production use.
