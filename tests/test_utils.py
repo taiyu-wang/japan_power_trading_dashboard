@@ -32,8 +32,8 @@ def test_freshness_bar_html_shows_group_dates_and_status_classes():
         "warnings": [],
         "datasets": [
             {
-                "dataset_id": "historical_prices",
-                "label": "Historical prices",
+                "dataset_id": "fx_crude_daily",
+                "label": "USD/JPY and Brent",
                 "observation_end": "2026-06-08",
                 "status": "stale",
             },
@@ -61,7 +61,7 @@ def test_freshness_bar_html_shows_group_dates_and_status_classes():
     html = freshness_bar_html(manifest, source="scheduled public manifest")
 
     assert "Data status" in html
-    assert "Historical: 2026-06-08" in html
+    assert "Fuel &amp; FX: 2026-06-08" in html
     assert "JEPX: 2026-06-30" in html
     assert "Supply: 2026-07-01" in html
     assert "Weather: 2026-06-30" in html

@@ -27,7 +27,7 @@ configure_page("Trading Signals")
 df = prepare_historical(load_historical_prices())
 with st.sidebar:
     st.header("Signal Console")
-    use_live_curves = st.toggle("Refresh live public curves", value=False, help="Uses bundled curves by default for deployment stability.")
+    use_live_curves = st.toggle("Refresh live public curves", value=False, help="Loads a public Brent futures curve and Brent-derived proxies.")
     use_live_news = st.toggle(
         "Refresh live public news",
         value=False,

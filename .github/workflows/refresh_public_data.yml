@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       datasets:
-        description: "all or comma-separated lanes: weather,news,jepx_market,offer_stack,supply_mix"
+        description: "all or comma-separated lanes: weather,news,jepx_market,fuel_fx,offer_stack,supply_mix"
         required: false
         default: "all"
 

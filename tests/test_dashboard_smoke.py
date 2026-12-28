@@ -5,6 +5,8 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+from src.data_loader import load_forward_curves
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,6 +66,7 @@ def test_analysis_period_survives_page_navigation(dashboard):
 
 
 def test_empty_curve_date_selection_does_not_crash(dashboard):
+    dashboard.session_state["curve_override"] = load_forward_curves()
     dashboard.switch_page("views/3_Forward_Curves.py").run()
     dates = next(control for control in dashboard.multiselect if control.label == "Curve dates")
     dates.set_value([]).run()
@@ -79,3 +82,18 @@ def test_bidding_curve_marker_matches_headline_clearing_price(dashboard):
         layout = json.loads(dashboard.get("plotly_chart")[0].proto.spec)["layout"]
         marker = next(note["text"] for note in layout["annotations"] if "clearing" in note["text"])
         assert marker.split()[-1] == headline.split()[0]
+
+
+def test_curves_page_keeps_baseload_auctions_without_synthetic_curves(dashboard):
+    dashboard.switch_page("views/3_Forward_Curves.py").run()
+    assert not dashboard.exception
+    assert any("No forward curve loaded" in item.value for item in dashboard.info)
+    assert any(item.label == "Auction Records" for item in dashboard.metric)
+    assert len(dashboard.get("plotly_chart")) == 1
+
+
+def test_fuel_page_opens_with_dated_monthly_cost_guide(dashboard):
+    dashboard.switch_page("views/2_Fuel_Dispatch.py").run()
+    assert any(item.label == "Asia LNG gas cost" for item in dashboard.metric)
+    assert any("Monthly cost guide" in item.value for item in dashboard.caption)
+    assert not any("Sample" in item.value for item in dashboard.warning)

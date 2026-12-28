@@ -18,6 +18,7 @@ from .config import (
     NEWS_EVENTS_PATH,
     PUBLISHED_ARTIFACTS,
     POWER_FUTURES_PATH,
+    PUBLIC_HISTORY_PATH,
     SUPPLY_MIX_DAILY_SHAPE_PATH,
     SUPPLY_MIX_MONTHLY_PATH,
     SUPPLY_MIX_PATH,
@@ -92,7 +93,7 @@ def _overlay_market_history(base: pd.DataFrame, updates: list[pd.DataFrame]) -> 
 
 @st.cache_data(ttl=900, show_spinner=False)
 def load_historical_prices(
-    path: str | Path = HISTORICAL_DATA_PATH,
+    path: str | Path = PUBLIC_HISTORY_PATH,
     use_published: bool | None = None,
 ) -> pd.DataFrame:
     df = pd.read_csv(path, parse_dates=["date"])
@@ -101,7 +102,7 @@ def load_historical_prices(
         df["source_type"] = "synthetic" if Path(path) == Path(HISTORICAL_DATA_PATH) else "uploaded"
     if "source" not in df:
         df["source"] = "Bundled sample" if Path(path) == Path(HISTORICAL_DATA_PATH) else "Analyst supplied"
-    prefer_published = Path(path) == Path(HISTORICAL_DATA_PATH) if use_published is None else use_published
+    prefer_published = Path(path) == Path(PUBLIC_HISTORY_PATH) if use_published is None else use_published
     if prefer_published:
         updates = []
         warnings = []
@@ -113,7 +114,7 @@ def load_historical_prices(
                 )
             )
         except Exception as exc:
-            warnings.append(f"JEPX spot snapshot unavailable ({type(exc).__name__}); sample rows retained.")
+            warnings.append(f"JEPX spot refresh unavailable ({type(exc).__name__}); showing the bundled public snapshot.")
         try:
             published_intraday = load_published_csv(
                 PUBLISHED_ARTIFACTS["jepx_intraday"],
@@ -121,8 +122,13 @@ def load_historical_prices(
             )
             updates.append(daily_jepx_intraday_prices(published_intraday))
         except Exception as exc:
-            warnings.append(f"JEPX intraday snapshot unavailable ({type(exc).__name__}); sample rows retained.")
+            warnings.append(f"JEPX intraday refresh unavailable ({type(exc).__name__}); showing the bundled public snapshot.")
         updates = [frame.assign(source_type="public", source="JEPX public exchange data") for frame in updates]
+        for dataset, label in [("fx_crude_daily", "USD/JPY and Brent"), ("fuel_monthly", "Monthly LNG and coal")]:
+            try:
+                updates.append(load_published_csv(PUBLISHED_ARTIFACTS[dataset], parse_dates=("date",)))
+            except Exception as exc:
+                warnings.append(f"{label} refresh unavailable ({type(exc).__name__}); showing the bundled public snapshot.")
         df = _overlay_market_history(df, updates)
         df.attrs["load_warnings"] = warnings
     return df.sort_values(["market", "date"]).reset_index(drop=True)
@@ -190,17 +196,21 @@ def load_live_forward_curves() -> tuple[pd.DataFrame, list[str]]:
     return result.data.sort_values(["market", "curve_date", "contract_month"]).reset_index(drop=True), result.warnings
 
 
+def _no_curves() -> pd.DataFrame:
+    return pd.DataFrame(columns=FORWARD_CURVE_COLUMNS)
+
+
 def get_forward_curves(use_live: bool = False) -> tuple[pd.DataFrame, list[str], str]:
     override = st.session_state.get("curve_override")
     if isinstance(override, pd.DataFrame):
         return override.copy(), [], "Uploaded desk curve"
     if not use_live:
-        return load_forward_curves(), [], "Bundled fallback CSV"
+        return _no_curves(), [], "No local curve loaded"
     try:
         curves, warnings = load_live_forward_curves()
         return curves, warnings, "Live public sources"
     except Exception as exc:
-        return load_forward_curves(), [f"Live forward curve fetch failed, using bundled CSV fallback: {exc}"], "Bundled fallback CSV"
+        return _no_curves(), [f"Live forward curve refresh failed ({type(exc).__name__}). No curve is shown."], "No local curve loaded"
 
 
 @st.cache_data(show_spinner=False)

@@ -21,7 +21,7 @@ power = df[df["asset_class"] == "Power"]
 if power.empty:
     st.warning("No power observations in the active history. Restore public data or upload power prices.")
     st.stop()
-markets = ["JEPX_SYSTEM", "JEPX_TOKYO", "JEPX_KANSAI", "JEPX_INTRADAY", "JAPAN_POWER_FUTURES"]
+markets = [m for m in ["JEPX_SYSTEM", "JEPX_TOKYO", "JEPX_KANSAI", "JEPX_INTRADAY", "JAPAN_POWER_FUTURES"] if m in set(power["market"])]
 with st.sidebar:
     st.header("Power Console")
     selected = st.multiselect("Power markets", markets, default=markets[:4])
@@ -43,7 +43,7 @@ page_header(
         "JEPX intraday": "Official JEPX public intraday CSV" if not intraday.empty else "No JEPX intraday CSV",
     },
 )
-st.caption("Official JEPX spot and intraday prices override bundled sample rows where public observations are available.")
+st.caption("Official JEPX spot and intraday prices.")
 for warning in df.attrs.get("load_warnings", []):
     st.warning(warning)
 if intraday.attrs.get("load_warning"):

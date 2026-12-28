@@ -26,17 +26,18 @@ The scheduled public-data workflow completed with ten current artifacts and no c
 | Tokyo/Kansai weather | 2026-06-27 | Scheduled daily | Open-Meteo archive snapshot with expected publication lag |
 | Japan power news | 2026-06-25 | Scheduled daily | Public JEPX/OCCTO and related market context |
 | JEPX baseload auction | 2026-01-30 | Scheduled daily check | Event-driven public auction history |
-| Historical fuels and FX | 2026-06-08 | Static sample | Explicitly stale; replace with vendor/official feeds |
-| JKM/coal/Japan power forward marks | 2026-06-08 fallback | Static or upload-required | Licensed/vendor settlement required |
+| USD/JPY and Brent | 2026-12-22 | Scheduled daily check | FRED (Federal Reserve, US EIA); released in batches several days later |
+| Asia LNG and Australian coal | 2026-11-01 | Scheduled daily check | FRED (IMF); monthly averages, used only as a cost guide |
+| JKM/coal/Japan power forward marks | None | Upload required | No synthetic curve is shown; licensed settlement required |
 | Brent/JCC-derived forward screen | 2026-07-02 | Optional on-demand | Public Brent plus derived JCC/JCC-linked proxy |
 
 ## Confidence Matrix
 
 | Dataset / Page Use | Current Default Source | Type | Update Path | Trading Reliability | API Key / License Need | Production Replacement |
 |---|---|---:|---|---:|---|---|
-| Historical fuel/power/FX prices | Scheduled official JEPX overlay plus `data/sample_historical_prices.csv` fallback | Mixed public and synthetic | Daily workflow for JEPX; static fuel/FX fallback | High for JEPX public prices; low for sample fuel/FX | No for JEPX; licensed sources for production fuel/FX | Platts/Argus, ICE/CME, broker, customs, and FX feed |
-| Forward curves | `data/sample_forward_curves.csv`; optional public Brent refresh | Synthetic plus derived public proxy | Bundled refresh or page toggle | Low to Medium for Brent screening only | No for public refresh; yes for production | ICE Brent, Platts JKM, CME/ICE coal, JPX/JSCC/vendor power marks |
-| Japan power futures | `data/sample_power_futures.csv` | Synthetic fallback | Bundled refresh or upload | Low | No by default; yes for JSCC/vendor | JSCC paid settlement service, JPX/vendor settlement data, broker marks |
+| Historical fuel/power/FX prices | Scheduled JEPX and FRED files, with `data/public_history_snapshot.csv` as offline fallback | Public | Daily `jepx_market` and `fuel_fx` lanes | High for JEPX; monthly guide only for LNG and coal | No; licensed sources for daily JKM and delivered coal | Platts/Argus, ICE/CME, broker, customs, and FX feed |
+| Forward curves | None by default; optional public Brent refresh or upload | Derived public proxy or uploaded | Page toggle or upload | Low to Medium for Brent screening only | No for public refresh; yes for production | ICE Brent, Platts JKM, CME/ICE coal, JPX/JSCC/vendor power marks |
+| Japan power futures | None by default | Uploaded | Upload | Depends on upload | Yes for JSCC/vendor | JSCC paid settlement service, JPX/vendor settlement data, broker marks |
 | JEPX intraday liquidity/convergence | Scheduled `jepx_intraday.csv` | Compact public processed data | Daily `jepx_market` lane | Medium-high for ex-post liquidity | No | Vendor history if lower latency/SLA is required |
 | JEPX physical baseload auction tracker | Scheduled `jepx_baseload.csv` | Compact public processed data | Daily `jepx_market` check | Medium for ex-post auction context | No | Vendor history for production SLA |
 | JEPX day-ahead offer stack / bidding curves | Scheduled compact curve/depth artifacts | Public ex-post processed data | Daily `offer_stack` lane | Medium for ex-post market structure | No | Exchange/member access, vendor order-book/participant/unit-level data |
@@ -51,7 +52,7 @@ The scheduled public-data workflow completed with ten current artifacts and no c
 
 ### Bundled Sample Data
 
-Bundled sample files are deterministic fallback datasets for demos, deployment, and development. They are market-shaped but synthetic. They should not be used as verified market data.
+Bundled sample files are deterministic fallback datasets for demos, deployment, and development. They are market-shaped but synthetic. They should not be used as verified market data. The sample price, curve and futures files are not loaded by any page.
 
 Files:
 

@@ -17,6 +17,7 @@ from .config import (
     WEATHER_DATA_PATH,
 )
 from .data_freshness import build_manifest, dataset_record, freshness_status
+from .fred import fetch_fred_markets
 from .jepx_market_data import (
     daily_jepx_spot_prices,
     fetch_jepx_baseload_year,
@@ -46,7 +47,7 @@ class PublishedArtifact:
     frame: pd.DataFrame
 
 
-COLLECTOR_ORDER = ("weather", "news", "jepx_market", "offer_stack", "supply_mix")
+COLLECTOR_ORDER = ("weather", "news", "jepx_market", "fuel_fx", "offer_stack", "supply_mix")
 
 
 def _atomic_csv_write(frame: pd.DataFrame, path: Path) -> None:
@@ -260,6 +261,34 @@ def collect_jepx_baseload(now) -> list[PublishedArtifact]:
     ]
 
 
+def collect_fx_crude_daily() -> list[PublishedArtifact]:
+    return [
+        PublishedArtifact(
+            dataset_id="fx_crude_daily",
+            label="USD/JPY and Brent",
+            source="Federal Reserve and US EIA via FRED",
+            filename="fx_crude_daily.csv",
+            observation_column="date",
+            stale_after_days=14,
+            frame=fetch_fred_markets(["USDJPY", "BRENT"]),
+        )
+    ]
+
+
+def collect_fuel_monthly() -> list[PublishedArtifact]:
+    return [
+        PublishedArtifact(
+            dataset_id="fuel_monthly",
+            label="Monthly Asia LNG and Australian coal",
+            source="IMF via FRED",
+            filename="fuel_monthly.csv",
+            observation_column="date",
+            stale_after_days=92,
+            frame=fetch_fred_markets(["ASIA_LNG", "NEWCASTLE_COAL"]),
+        )
+    ]
+
+
 def collect_offer_stack() -> list[PublishedArtifact]:
     raw = fetch_latest_month_jepx_offer_stack(days=7)
     depth, compact = generate_offer_stack_processed_artifacts(raw)
@@ -338,6 +367,7 @@ def build_default_collectors(now, selected: set[str] | None = None) -> dict[str,
             "jepx_intraday": lambda: collect_jepx_intraday(now),
             "jepx_baseload": lambda: collect_jepx_baseload(now),
         },
+        "fuel_fx": {"fx_crude_daily": collect_fx_crude_daily, "fuel_monthly": collect_fuel_monthly},
         "offer_stack": {"offer_stack": collect_offer_stack},
         "supply_mix": {"supply_mix": lambda: collect_supply_mix(now)},
     }

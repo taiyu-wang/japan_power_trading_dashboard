@@ -240,3 +240,15 @@ def test_trim_latest_days_keeps_bounded_delivery_window():
 
     assert trimmed["delivery_date"].min() == pd.Timestamp("2026-06-06")
     assert trimmed["delivery_date"].max() == pd.Timestamp("2026-06-12")
+
+
+def test_fuel_fx_lane_isolates_daily_and_monthly_series(monkeypatch, tmp_path):
+    def fetch(markets):
+        if "ASIA_LNG" in markets:
+            raise RuntimeError("down")
+        return pd.DataFrame({"date": pd.to_datetime(["2026-06-26"]), "market": ["USDJPY"], "price": [160.0]})
+
+    monkeypatch.setattr("src.public_data_pipeline.fetch_fred_markets", fetch)
+    manifest = run_collectors(build_default_collectors(NOW, {"fuel_fx"}), tmp_path, now=NOW)
+    assert [(r["dataset_id"], r["status"]) for r in manifest["datasets"]] == [("fx_crude_daily", "current")]
+    assert manifest["warnings"] == ["fuel_monthly collector failed: RuntimeError."]

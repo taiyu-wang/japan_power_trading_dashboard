@@ -57,7 +57,7 @@ PYTHONPATH=. python -m src.public_data_pipeline \
   --datasets weather,news
 ```
 
-Supported lanes are `weather`, `news`, `jepx_market`, `offer_stack`, and `supply_mix`.
+Supported lanes are `weather`, `news`, `jepx_market`, `fuel_fx`, `offer_stack`, and `supply_mix`.
 
 The sidebar Published Feed Status combines the scheduled public manifest with `data/data_manifest.json`.
 Quote-level observation dates and source classifications describe the actual inputs
@@ -78,6 +78,9 @@ This refreshes synthetic fallback files:
 - `data/sample_generation_mix.csv`
 - `data/sample_power_news.csv`
 - `data/market_mapping.csv`
+
+The sample price, curve and futures files are not shown on any page. If the published data cannot be reached,
+prices fall back to `data/public_history_snapshot.csv`, a dated copy of real public data.
 
 Run tests before committing refreshed sample files.
 

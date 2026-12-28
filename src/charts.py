@@ -897,8 +897,9 @@ def weather_scatter(df: pd.DataFrame, x: str, y: str, color: str, title: str, x_
     return apply_terminal_layout(fig)
 
 
-def srmc_comparison_chart(df: pd.DataFrame, title: str = "Fuel SRMC vs JEPX System Price") -> go.Figure:
+def srmc_comparison_chart(df: pd.DataFrame, title: str = "Fuel SRMC vs JEPX System Price", gas_label: str = "Gas SRMC") -> go.Figure:
     fig = go.Figure()
+    show_oil_band = bool(df["jcc_11_srmc"].notna().any())
     fig.add_trace(
         go.Scatter(
             x=df["date"],
@@ -919,12 +920,13 @@ def srmc_comparison_chart(df: pd.DataFrame, title: str = "Fuel SRMC vs JEPX Syst
             fill="tonexty",
             fillcolor="rgba(255, 171, 0, 0.22)",
             name="JCC-linked gas SRMC 11-13% band",
+            showlegend=show_oil_band,
             hovertemplate="JCC 11% SRMC: %{y:.2f} JPY/kWh<extra></extra>",
         )
     )
     traces = [
-        ("coal_srmc", "Coal SRMC", COAL, "solid"),
-        ("jkm_gas_srmc", "JKM gas SRMC", TEAL, "solid"),
+        ("coal_srmc", "Coal cost", COAL, "solid"),
+        ("gas_srmc", gas_label, TEAL, "solid"),
         ("jepx_system", "JEPX system price", BLUE, "dash"),
     ]
     for column, name, color, dash in traces:

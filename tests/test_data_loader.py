@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from src.data_loader import (
+    get_forward_curves,
     get_generation_mix,
     load_historical_prices,
     load_jepx_intraday,
@@ -222,3 +223,18 @@ def test_intraday_loader_falls_back_to_local_file(monkeypatch, tmp_path):
 
     assert out.iloc[0]["delivery_date"] == pd.Timestamp("2026-06-01")
     assert out.iloc[0]["average_price_jpy_kwh"] == 10.0
+
+
+def test_default_views_never_load_synthetic_prices_or_curves(monkeypatch):
+    def offline(*args, **kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr("src.data_loader.load_published_csv", offline)
+    monkeypatch.setattr("src.data_loader.load_live_forward_curves", offline)
+    load_historical_prices.clear()
+    history = load_historical_prices()
+    load_historical_prices.clear()
+    assert set(history["source_type"]) == {"public"}
+    assert {"JEPX_SYSTEM", "USDJPY", "BRENT", "ASIA_LNG", "NEWCASTLE_COAL"} <= set(history["market"])
+    assert get_forward_curves(False)[0].empty
+    assert get_forward_curves(True)[0].empty

@@ -5,7 +5,7 @@ import pandas as pd
 
 VERIFIED_SOURCES = {"public", "uploaded", "vendor"}
 MARKET_LABELS = {
-    "JKM": "JKM LNG", "JCC": "JCC crude", "BRENT": "Brent crude",
+    "JKM": "JKM LNG", "ASIA_LNG": "Asia LNG (monthly)", "JCC": "JCC crude", "BRENT": "Brent crude",
     "JCC_LINKED_LNG": "Oil-linked LNG", "DES_JAPAN_LNG": "DES Japan LNG",
     "NEWCASTLE_COAL": "Newcastle coal", "CFR_JAPAN_COAL": "CFR Japan coal",
     "JEPX_SYSTEM": "JEPX system", "JEPX_TOKYO": "Tokyo power",
@@ -45,10 +45,23 @@ def aligned_changes(prices: pd.DataFrame, markets: list[str], days: int = 30) ->
     return values.to_dict(), end
 
 
+# Days a mark stays usable after its observation date, by publication pattern. A monthly
+# average is dated the first of its month and is replaced about ten weeks later.
+RELEASE_WINDOW_DAYS = {"monthly": 92, "daily_delayed": 14}
+
+
+def release_window_days(frequency) -> int | None:
+    return RELEASE_WINDOW_DAYS.get(str(frequency))
+
+
 def bounded_prices(df: pd.DataFrame, limits: dict[str, int] | None = None) -> pd.DataFrame:
     """Carry marks only across short publication gaps; never back-fill history."""
     prices = df.pivot_table(index="date", columns="market", values="price", aggfunc="mean").sort_index()
-    limits = limits or {"JCC": 45}
+    windows = {}
+    if "frequency" in df:
+        latest = df.sort_values("date").groupby("market")["frequency"].last()
+        windows = {market: days for market, days in latest.map(release_window_days).items() if pd.notna(days)}
+    limits = {"JCC": 45, **windows} if limits is None else limits
     for market in prices:
         observed = pd.Series(prices.index, index=prices.index).where(prices[market].notna()).ffill()
         age = (pd.Series(prices.index, index=prices.index) - observed).dt.days

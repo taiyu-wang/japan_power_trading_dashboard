@@ -3,6 +3,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = BASE_DIR / "data"
+PUBLIC_HISTORY_PATH = DATA_DIR / "public_history_snapshot.csv"
 HISTORICAL_DATA_PATH = DATA_DIR / "sample_historical_prices.csv"
 FORWARD_CURVES_PATH = DATA_DIR / "sample_forward_curves.csv"
 POWER_FUTURES_PATH = DATA_DIR / "sample_power_futures.csv"
@@ -27,6 +28,8 @@ PUBLIC_DATA_BASE_URL = os.getenv(
 
 PUBLISHED_ARTIFACTS = {
     "weather": "weather_temperatures.csv",
+    "fx_crude_daily": "fx_crude_daily.csv",
+    "fuel_monthly": "fuel_monthly.csv",
     "news": "power_news.csv",
     "jepx_spot_daily": "jepx_spot_daily.csv",
     "jepx_intraday": "jepx_intraday.csv",
@@ -42,6 +45,7 @@ APP_TITLE = "Japan Fuel & Power Market Dashboard"
 
 MARKET_COLORS = {
     "JKM": "#00A6A6",
+    "ASIA_LNG": "#00A6A6",
     "DES_JAPAN_LNG": "#70C7B5",
     "JCC": "#A87932",
     "JCC_LINKED_LNG": "#D39B36",
@@ -68,22 +72,22 @@ MARKET_COLORS = {
 }
 
 ASSET_GROUPS = {
-    "LNG": ["JKM", "DES_JAPAN_LNG", "JCC_LINKED_LNG"],
+    "LNG": ["ASIA_LNG", "JKM", "DES_JAPAN_LNG", "JCC_LINKED_LNG"],
     "Coal": ["NEWCASTLE_COAL", "CFR_JAPAN_COAL"],
     "Crude": ["JCC", "BRENT"],
     "Power": ["JEPX_SYSTEM", "JEPX_INTRADAY", "JEPX_TOKYO", "JEPX_KANSAI", "JAPAN_POWER_FUTURES"],
     "FX": ["USDJPY"],
 }
 
-DEFAULT_MARKETS = ["JKM", "JCC", "NEWCASTLE_COAL", "JEPX_SYSTEM", "JEPX_TOKYO", "JEPX_KANSAI", "USDJPY"]
+DEFAULT_MARKETS = ["ASIA_LNG", "JKM", "BRENT", "JCC", "NEWCASTLE_COAL", "JEPX_SYSTEM", "JEPX_TOKYO", "JEPX_KANSAI", "USDJPY"]
 DEFAULT_FOCUS_START = "2026-02-01"
 
 PAGE_ICON = "chart_with_upwards_trend"
 
 MARKET_NOTES = {
-    "JCC": "Sample JCC is a synthetic Japan customs-cleared crude proxy in USD/bbl. JCC is normally a monthly customs statistic, not an exchange-traded futures contract.",
-    "BRENT": "Sample Brent is a synthetic Brent crude proxy in USD/bbl. Replace with EIA spot history or ICE Brent futures settlements for production use.",
-    "JAPAN_POWER_FUTURES": "Sample Japan power futures are prompt-month, cash-settled futures proxies referencing JEPX area prices. They are financial futures, not physical power delivery.",
+    "JCC": "JCC is a monthly Japanese customs statistic, not an exchange-traded contract. Live forward values are Brent-derived proxies in USD/bbl.",
+    "BRENT": "Brent crude in USD/bbl. The live refresh reads public futures quotes, which are not official settlements.",
+    "JAPAN_POWER_FUTURES": "Japan power futures are prompt-month, cash-settled futures proxies referencing JEPX area prices. They are financial futures, not physical power delivery.",
     "JEPX_SYSTEM": "JEPX system price is a physical day-ahead spot market price proxy, not a futures contract.",
 }
 

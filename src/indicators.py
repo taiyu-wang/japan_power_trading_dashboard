@@ -7,16 +7,17 @@ from .market_context import bounded_prices, japan_today
 
 KCAL_TO_KJ = 4.1868
 DEFAULT_COAL_MARKETS = ("CFR_JAPAN_COAL", "NEWCASTLE_COAL")
+DEFAULT_GAS_MARKETS = ("JKM", "ASIA_LNG")
 
 
 def coal_thermal_mwh_per_tonne(coal_kcal_kg: float = 6000.0) -> float:
     return coal_kcal_kg * 1000 * KCAL_TO_KJ / 3600 / 1000
 
 
-def _select_coal_reference(prices: pd.DataFrame, coal_markets: tuple[str, ...] = DEFAULT_COAL_MARKETS) -> tuple[pd.Series | None, pd.Series | None]:
+def _select_reference(prices: pd.DataFrame, markets: tuple[str, ...]) -> tuple[pd.Series | None, pd.Series | None]:
     selected = pd.Series(np.nan, index=prices.index, dtype=float)
     labels = pd.Series(None, index=prices.index, dtype=object)
-    for market in coal_markets:
+    for market in markets:
         if market in prices:
             mask = selected.isna() & prices[market].notna()
             selected.loc[mask] = prices.loc[mask, market]
@@ -59,17 +60,21 @@ def calculate_srmc_comparison(
         raise ValueError("Efficiencies must be in (0, 1] and coal heat content must be positive.")
     prices = bounded_prices(df)
     if prices.empty:
-        return pd.DataFrame(columns=["date", "coal_srmc", "jkm_gas_srmc", "jcc_11_srmc", "jcc_13_srmc", "jepx_system", "coal_reference_market"])
+        return pd.DataFrame(columns=["date", "coal_srmc", "gas_srmc", "jkm_gas_srmc", "jcc_11_srmc", "jcc_13_srmc", "jepx_system", "coal_reference_market", "gas_reference_market"])
     for market in ["JKM", "JCC", "USDJPY", "JEPX_SYSTEM"]:
         if market not in prices:
             prices[market] = np.nan
-    coal_price, coal_reference_market = _select_coal_reference(prices, coal_markets)
+    coal_price, coal_reference_market = _select_reference(prices, coal_markets)
     if coal_price is None:
         coal_price = pd.Series(np.nan, index=prices.index)
+    gas_price, gas_reference_market = _select_reference(prices, DEFAULT_GAS_MARKETS)
+    if gas_price is None:
+        gas_price = pd.Series(np.nan, index=prices.index)
 
     heat_rate_mmbtu_mwh = 3.412 / gas_efficiency
     coal_energy_mwh_tonne = coal_thermal_mwh_per_tonne(coal_kcal_kg)
 
+    gas_jpy_mwh = gas_price * prices["USDJPY"] * heat_rate_mmbtu_mwh + gas_vom_jpy_mwh
     jkm_gas_jpy_mwh = prices["JKM"] * prices["USDJPY"] * heat_rate_mmbtu_mwh + gas_vom_jpy_mwh
     jcc_11_lng = prices["JCC"] * jcc_low_slope + jcc_constant
     jcc_13_lng = prices["JCC"] * jcc_high_slope + jcc_constant
@@ -84,6 +89,8 @@ def calculate_srmc_comparison(
             "coal_reference_market": coal_reference_market,
             "coal_heat_content_kcal_kg": coal_kcal_kg,
             "coal_thermal_mwh_per_tonne": coal_energy_mwh_tonne,
+            "gas_srmc": gas_jpy_mwh / 1000,
+            "gas_reference_market": gas_reference_market,
             "jkm_gas_srmc": jkm_gas_jpy_mwh / 1000,
             "jcc_11_srmc": jcc_11_jpy_mwh / 1000,
             "jcc_13_srmc": jcc_13_jpy_mwh / 1000,
@@ -104,12 +111,16 @@ def spread_suite(df: pd.DataFrame, **srmc_settings) -> pd.DataFrame:
     srmc = calculate_srmc_comparison(df, **srmc_settings)
     if not srmc.empty:
         for name, left, right in [
-            ("Gas minus coal SRMC", "jkm_gas_srmc", "coal_srmc"),
-            ("Indicative gas margin", "jepx_system", "jkm_gas_srmc"),
+            ("Gas minus coal SRMC", "gas_srmc", "coal_srmc"),
+            ("Indicative gas margin", "jepx_system", "gas_srmc"),
             ("Indicative coal margin", "jepx_system", "coal_srmc"),
         ]:
             frames.append(pd.DataFrame({"date": srmc["date"], "market": name, "price": srmc[left] - srmc[right], "unit": "JPY/kWh"}))
-    return pd.concat(frames, ignore_index=True)
+    # An empty frame has no datetime dtype and would turn the combined date column into objects.
+    populated = [frame for frame in frames if not frame.empty]
+    if not populated:
+        return pd.DataFrame({"date": pd.Series(dtype="datetime64[ns]"), "market": [], "price": [], "unit": []})
+    return pd.concat(populated, ignore_index=True)
 
 
 def forward_curve_metrics(curves: pd.DataFrame) -> pd.DataFrame:

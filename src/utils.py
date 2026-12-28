@@ -16,7 +16,7 @@ def configure_page(page_title: str = APP_TITLE) -> None:
 
 
 _FRESHNESS_GROUPS = [
-    ("Historical", {"historical_prices", "forward_curves"}),
+    ("Fuel & FX", {"fx_crude_daily", "fuel_monthly"}),
     (
         "JEPX",
         {
@@ -75,10 +75,6 @@ def freshness_bar_html(manifest: dict, source: str) -> str:
 def render_freshness_bar() -> None:
     manifest, source = load_runtime_manifest()
     st.markdown(freshness_bar_html(manifest, source), unsafe_allow_html=True)
-
-
-def sample_data_notice() -> None:
-    st.caption("Historical prices are bundled synthetic sample data unless replaced with licensed/vendor or user-supplied datasets.")
 
 
 def inject_trading_css() -> None:
@@ -206,14 +202,16 @@ def analysis_window(df: pd.DataFrame) -> tuple:
 
 def market_board(df: pd.DataFrame) -> None:
     from .indicators import latest_snapshot
-    from .market_context import MARKET_LABELS
+    from .market_context import MARKET_LABELS, release_window_days
     if df.empty:
         st.info("No observations in this period.")
         return
     board = latest_snapshot(df)
     board["Market"] = board["market"].map(MARKET_LABELS).fillna(board["market"])
     board["Source"] = board.get("source_type", pd.Series("unverified", index=board.index)).str.title()
+    windows = board.get("frequency", pd.Series("daily", index=board.index)).map(release_window_days)
     board["Status"] = board["age_days"].map(lambda age: "Current" if age <= 4 else "Stale")
+    board.loc[board["age_days"].gt(4) & board["age_days"].le(windows), "Status"] = "Latest published"
     board.loc[board["Source"].eq("Synthetic"), "Status"] = "Sample only"
     board.loc[board["Source"].eq("Unverified"), "Status"] = "Unverified"
     board = board.rename(columns={"price": "Price", "unit": "Unit", "date": "Observation date", "change_30d_pct": "30d to quote (%)"})

@@ -106,3 +106,44 @@ def test_historical_upload_is_explicitly_classified_and_dates_normalized():
     assert frame.iloc[0]["date"] == pd.Timestamp("2026-10-01")
     assert frame.iloc[0]["source_type"] == "uploaded"
     assert frame.iloc[0]["asset_class"] == "Fuel"
+
+
+def public_history():
+    df = history().query("market == 'JEPX_SYSTEM'")
+    rows = []
+    for market, date, price, unit, currency, frequency in [
+        ("ASIA_LNG", "2026-08-01", 20.0, "MMBtu", "USD", "monthly"),
+        ("NEWCASTLE_COAL", "2026-08-01", 150.0, "tonne", "USD", "monthly"),
+        ("USDJPY", "2026-09-22", 160.0, "JPY/USD", "JPY", "daily_delayed"),
+        ("USDJPY", "2026-08-03", 158.0, "JPY/USD", "JPY", "daily_delayed"),
+    ]:
+        rows.append(dict(date=pd.Timestamp(date), market=market, price=price, unit=unit, currency=currency,
+                         region="Asia", asset_class="Fuel", frequency=frequency, contract="spot", source_type="public"))
+    return pd.concat([df, pd.DataFrame(rows)], ignore_index=True)
+
+
+def test_monthly_and_delayed_marks_carry_to_the_next_release_but_not_beyond():
+    prices = bounded_prices(public_history())
+    assert prices.loc["2026-10-02", "ASIA_LNG"] == 20
+    assert prices.loc["2026-10-02", "USDJPY"] == 160
+    assert pd.isna(prices.loc["2026-08-20", "USDJPY"])
+    late = history().query("market == 'JEPX_SYSTEM'").assign(date=lambda f: f["date"] + pd.Timedelta(days=60))
+    assert pd.isna(bounded_prices(pd.concat([public_history(), late])).loc["2026-11-15", "ASIA_LNG"])
+
+
+def test_gas_cost_uses_asia_lng_without_presenting_it_as_jkm():
+    last = calculate_srmc_comparison(public_history()).iloc[-1]
+    assert last["gas_reference_market"] == "ASIA_LNG"
+    assert last["gas_srmc"] == pytest.approx((20 * 160 * 3.412 / 0.55 + 500) / 1000)
+    assert pd.isna(last["jkm_gas_srmc"])
+    assert calculate_srmc_comparison(history()).iloc[-1]["gas_reference_market"] == "JKM"
+
+
+def test_monthly_fuel_never_feeds_current_alerts():
+    assert set(eligible_history(public_history(), as_of="2026-10-02")["market"]) == {"JEPX_SYSTEM"}
+
+
+def test_spreads_keep_real_dates_when_jkm_is_absent():
+    spreads = spread_suite(public_history())
+    assert pd.api.types.is_datetime64_any_dtype(spreads["date"])
+    assert "Gas minus coal SRMC" in set(spreads["market"])
