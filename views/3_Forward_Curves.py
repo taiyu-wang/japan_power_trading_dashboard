@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from src.charts import bar_chart, baseload_price_volume_chart, forward_curve_chart, power_futures_curve_chart, power_futures_peak_premium_chart
+from src.charts import baseload_price_volume_chart, forward_curve_chart, power_futures_curve_chart, power_futures_peak_premium_chart, quarterly_strip_chart
 from src.config import MARKET_NOTES
 from src.data_loader import get_forward_curves, load_jepx_baseload, load_power_futures, load_uploaded_curve, load_uploaded_power_futures
 from src.indicators import forward_curve_metrics
@@ -136,8 +136,7 @@ if not latest_metrics.empty:
     cols[3].metric("Back minus front", f"{row.get('steepness', 0):.2f}")
     cols[4].metric("Next less first tenor", f"{row['rolling_carry']:.2f}")
 
-strips = filtered.assign(quarter=filtered["contract_month"].dt.to_period("Q").astype(str)).groupby(["curve_date", "quarter"], as_index=False)["price"].mean()
-st.plotly_chart(bar_chart(strips, "quarter", "price", "curve_date", "Quarterly Strip Analysis"), width="stretch")
+st.plotly_chart(quarterly_strip_chart(filtered), width="stretch")
 
 if "source_note" in filtered.columns:
     with st.expander("Source / contract notes", expanded=False):

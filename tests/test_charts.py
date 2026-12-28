@@ -5,6 +5,7 @@ from src.charts import (
     generation_share_area_chart,
     intraday_convergence_chart,
     offer_stack_curve_chart,
+    quarterly_strip_chart,
     offer_stack_depth_heatmap,
     offer_stack_daily_price_sensitivity_chart,
     offer_stack_period_shift_chart,
@@ -208,3 +209,22 @@ def test_baseload_price_volume_chart_uses_contract_hover_labels():
     assert "Product" not in fig.data[0].hovertemplate
     assert "Area:" in fig.data[0].hovertemplate
     assert "Price:" in fig.data[0].hovertemplate
+
+
+def test_quarterly_strips_are_separate_lines_not_stacked_prices():
+    curves = pd.DataFrame(
+        {
+            "curve_date": pd.to_datetime(["2026-05-09"] * 3 + ["2026-06-08"] * 3),
+            "contract_month": pd.to_datetime(["2026-07-01", "2026-08-01", "2026-10-01"] * 2),
+            "price": [78.0, 80.0, 81.0, 79.0, 81.0, 82.0],
+            "currency": "USD",
+            "unit": "bbl",
+        }
+    )
+
+    fig = quarterly_strip_chart(curves)
+
+    assert [trace.type for trace in fig.data] == ["scatter", "scatter"]
+    assert [trace.name for trace in fig.data] == ["2026-05-09", "2026-06-08"]
+    assert list(fig.data[1].y) == [80.0, 82.0]
+    assert fig.layout.yaxis.title.text == "USD/bbl"

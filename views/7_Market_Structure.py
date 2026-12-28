@@ -235,6 +235,9 @@ if depth.empty:
 latest_depth = depth[(depth["delivery_date"].eq(selected_date.normalize())) & (depth["time_code"].eq(time_code))]
 if latest_depth.empty:
     latest_depth = depth.sort_values(["delivery_date", "time_code"]).tail(1)
+else:
+    # Mark the full-curve estimate shown in the headline, not the sampled curve's coarser crossing.
+    curve.attrs["clearing_price_estimate"] = float(latest_depth.iloc[0]["clearing_price_estimate"])
 
 row = latest_depth.iloc[0]
 

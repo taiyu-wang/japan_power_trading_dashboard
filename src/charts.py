@@ -777,6 +777,26 @@ def forward_curve_chart(df: pd.DataFrame, title: str = "Forward Curve") -> go.Fi
     return apply_terminal_layout(fig, height=460)
 
 
+def quarterly_strip_chart(df: pd.DataFrame, title: str = "Quarterly average price by curve date") -> go.Figure:
+    if df.empty:
+        return apply_terminal_layout(go.Figure().update_layout(title=title))
+    strips = (
+        df.assign(
+            quarter=df["contract_month"].dt.to_period("Q").astype(str),
+            curve_date=df["curve_date"].dt.strftime("%Y-%m-%d"),
+        )
+        .groupby(["curve_date", "quarter"], as_index=False)["price"]
+        .mean()
+    )
+    fig = px.line(
+        strips, x="quarter", y="price", color="curve_date", markers=True, title=title, template=PLOT_TEMPLATE,
+        category_orders={"quarter": sorted(strips["quarter"].unique())}, labels=_labels(),
+    )
+    fig.update_traces(hovertemplate="%{y:.2f}")
+    fig.update_layout(hovermode="x unified", legend_title_text="", xaxis_title="", yaxis_title=_unit_title(df))
+    return apply_terminal_layout(fig)
+
+
 def curve_heatmap(df: pd.DataFrame, title: str) -> go.Figure:
     temp = df.copy()
     if temp.empty:

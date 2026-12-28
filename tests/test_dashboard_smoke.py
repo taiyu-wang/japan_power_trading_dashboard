@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -68,3 +69,13 @@ def test_empty_curve_date_selection_does_not_crash(dashboard):
     dates.set_value([]).run()
     assert not dashboard.exception
     assert any("at least one curve date" in item.value for item in dashboard.info)
+
+
+def test_bidding_curve_marker_matches_headline_clearing_price(dashboard):
+    dashboard.switch_page("views/7_Market_Structure.py").run()
+    for block in (13, 25, 37):
+        next(item for item in dashboard.slider if item.label == "Delivery block").set_value(block).run()
+        headline = next(item.value for item in dashboard.metric if item.label == "Estimated Clearing")
+        layout = json.loads(dashboard.get("plotly_chart")[0].proto.spec)["layout"]
+        marker = next(note["text"] for note in layout["annotations"] if "clearing" in note["text"])
+        assert marker.split()[-1] == headline.split()[0]
