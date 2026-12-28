@@ -1,12 +1,16 @@
 import json
 
 import pandas as pd
+import pytest
 
 from src.public_data_pipeline import (
     PublishedArtifact,
     build_default_collectors,
-    collect_jepx_market,
+    collect_jepx_baseload,
+    collect_jepx_intraday,
+    collect_jepx_spot,
     collect_supply_mix,
+    jepx_fiscal_year,
     publish_artifacts,
     run_collectors,
     trim_latest_days,
@@ -149,28 +153,79 @@ def test_collect_supply_mix_publishes_complete_month_and_latest_complete_day(mon
     assert by_id["supply_mix_residual_thermal"].frame["month"].max() == pd.Timestamp("2026-06-01")
 
 
-def test_collect_jepx_market_includes_daily_spot_artifact(monkeypatch):
-    half_hourly = pd.DataFrame(
+def spot_frame(year):
+    return pd.DataFrame(
         {
-            "delivery_date": pd.to_datetime(["2026-07-01"]),
+            "delivery_date": pd.to_datetime([f"{year}-07-01"]),
             "time_code": [1],
             "system_price_jpy_kwh": [12.0],
             "tokyo_price_jpy_kwh": [14.0],
             "kansai_price_jpy_kwh": [10.0],
         }
     )
-    intraday = pd.DataFrame({"delivery_date": pd.to_datetime(["2026-07-01"])})
-    baseload = pd.DataFrame({"trade_date": pd.to_datetime(["2026-01-30"])})
-    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_spot_fiscal_year", lambda year: half_hourly.copy())
-    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_intraday_year", lambda year: intraday.copy())
-    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_baseload_year", lambda year: baseload.copy())
 
-    artifacts = collect_jepx_market(NOW)
 
-    spot = next(item for item in artifacts if item.dataset_id == "jepx_spot_daily")
-    assert spot.filename == "jepx_spot_daily.csv"
-    assert spot.frame.iloc[0]["date"] == pd.Timestamp("2026-07-01")
-    assert set(spot.frame["market"]) == {"JEPX_SYSTEM", "JEPX_TOKYO", "JEPX_KANSAI"}
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        ("2026-12-31 22:30", 2026),
+        ("2027-01-01 02:00", 2026),
+        ("2027-03-31 14:59", 2026),
+        ("2027-03-31 15:00", 2027),  # 1 April 00:00 in Japan
+        ("2027-04-01 02:00", 2027),
+    ],
+)
+def test_jepx_fiscal_year_runs_april_to_march_in_japan_time(now, expected):
+    assert jepx_fiscal_year(pd.Timestamp(now, tz="UTC")) == expected
+
+
+def test_january_run_requests_only_published_jepx_files(monkeypatch):
+    calls = {"spot": [], "intraday": [], "baseload": []}
+
+    def spot(year):
+        calls["spot"].append(year)
+        return spot_frame(year)
+
+    def intraday(year):
+        calls["intraday"].append(year)
+        return pd.DataFrame({"delivery_date": pd.to_datetime(["2027-01-01"])})
+
+    def baseload(year, missing_ok=False):
+        calls["baseload"].append((year, missing_ok))
+        return pd.DataFrame({"trade_date": pd.to_datetime([f"{year - 1}-10-16"])})
+
+    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_spot_fiscal_year", spot)
+    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_intraday_year", intraday)
+    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_baseload_year", baseload)
+    january = pd.Timestamp("2027-01-01 02:00", tz="UTC")
+
+    spot_artifact = collect_jepx_spot(january)[0]
+    collect_jepx_intraday(january)
+    baseload_artifact = collect_jepx_baseload(january)[0]
+
+    assert calls["spot"] == [2025, 2026]
+    assert calls["intraday"] == [2026]
+    assert calls["baseload"] == [(2025, False), (2026, False), (2027, True)]
+    assert spot_artifact.filename == "jepx_spot_daily.csv"
+    assert set(spot_artifact.frame["market"]) == {"JEPX_SYSTEM", "JEPX_TOKYO", "JEPX_KANSAI"}
+    assert baseload_artifact.frame["trade_date"].max() == pd.Timestamp("2026-10-16")
+
+
+def test_jepx_market_lane_isolates_a_failing_dataset(monkeypatch, tmp_path):
+    def unavailable(year, missing_ok=False):
+        raise RuntimeError("baseload down")
+
+    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_spot_fiscal_year", spot_frame)
+    monkeypatch.setattr(
+        "src.public_data_pipeline.fetch_jepx_intraday_year",
+        lambda year: pd.DataFrame({"delivery_date": pd.to_datetime(["2026-07-01"])}),
+    )
+    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_baseload_year", unavailable)
+
+    manifest = run_collectors(build_default_collectors(NOW, {"jepx_market"}), tmp_path, now=NOW)
+
+    assert {record["dataset_id"] for record in manifest["datasets"]} == {"jepx_spot_daily", "jepx_intraday"}
+    assert manifest["warnings"] == ["jepx_baseload collector failed: RuntimeError."]
 
 
 def test_trim_latest_days_keeps_bounded_delivery_window():

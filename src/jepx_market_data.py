@@ -221,8 +221,11 @@ def fetch_jepx_spot_fiscal_year(year: int, timeout: int = 20) -> pd.DataFrame:
     return normalize_jepx_spot(_fetch_jepx_csv("spot_summary", year, timeout=timeout))
 
 
-def fetch_jepx_baseload_year(year: int, timeout: int = 20) -> pd.DataFrame:
-    return normalize_jepx_baseload(_fetch_jepx_csv("baseload", year, timeout=timeout), fiscal_year=year)
+def fetch_jepx_baseload_year(year: int, timeout: int = 20, *, missing_ok: bool = False) -> pd.DataFrame:
+    raw = _fetch_jepx_csv("baseload", year, timeout=timeout)
+    if raw.empty and missing_ok:
+        return raw
+    return normalize_jepx_baseload(raw, fiscal_year=year)
 
 
 def write_jepx_public_market_data(

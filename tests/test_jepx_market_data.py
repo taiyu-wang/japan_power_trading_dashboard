@@ -1,7 +1,9 @@
 from io import StringIO
 
 import pandas as pd
+import pytest
 
+from src import jepx_market_data
 from src.jepx_market_data import (
     daily_jepx_intraday_prices,
     daily_jepx_spot_prices,
@@ -127,3 +129,11 @@ def test_normalize_jepx_baseload_translates_public_csv_schema():
     assert out.iloc[0]["clearing_price_jpy_kwh"] == 15.60
     assert out.iloc[1]["area"] == "Kyushu"
     assert pd.isna(out.iloc[1]["clearing_price_jpy_kwh"])
+
+
+def test_unpublished_baseload_file_is_empty_only_when_allowed(monkeypatch):
+    monkeypatch.setattr("src.jepx_market_data._fetch_jepx_csv", lambda *args, **kwargs: pd.DataFrame())
+
+    assert jepx_market_data.fetch_jepx_baseload_year(2027, missing_ok=True).empty
+    with pytest.raises(ValueError):
+        jepx_market_data.fetch_jepx_baseload_year(2027)

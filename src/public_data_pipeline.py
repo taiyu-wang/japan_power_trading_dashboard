@@ -206,14 +206,15 @@ def collect_news() -> list[PublishedArtifact]:
     ]
 
 
-def collect_jepx_market(now) -> list[PublishedArtifact]:
-    year = _as_utc(now).year
-    spot_frames = [fetch_jepx_spot_fiscal_year(value) for value in (year - 1, year)]
-    spot = pd.concat([frame for frame in spot_frames if not frame.empty], ignore_index=True)
-    spot_daily = daily_jepx_spot_prices(spot)
-    intraday = fetch_jepx_intraday_year(year)
-    baseload_frames = [fetch_jepx_baseload_year(value) for value in (year - 1, year)]
-    baseload = pd.concat([frame for frame in baseload_frames if not frame.empty], ignore_index=True)
+def jepx_fiscal_year(now) -> int:
+    """JEPX files run April to March in Japan time and are named by starting year."""
+    current = _as_utc(now).tz_convert("Asia/Tokyo")
+    return current.year if current.month >= 4 else current.year - 1
+
+
+def collect_jepx_spot(now) -> list[PublishedArtifact]:
+    year = jepx_fiscal_year(now)
+    spot = pd.concat([fetch_jepx_spot_fiscal_year(value) for value in (year - 1, year)], ignore_index=True)
     return [
         PublishedArtifact(
             dataset_id="jepx_spot_daily",
@@ -222,8 +223,13 @@ def collect_jepx_market(now) -> list[PublishedArtifact]:
             filename="jepx_spot_daily.csv",
             observation_column="date",
             stale_after_days=4,
-            frame=spot_daily,
-        ),
+            frame=daily_jepx_spot_prices(spot),
+        )
+    ]
+
+
+def collect_jepx_intraday(now) -> list[PublishedArtifact]:
+    return [
         PublishedArtifact(
             dataset_id="jepx_intraday",
             label="JEPX intraday",
@@ -231,8 +237,17 @@ def collect_jepx_market(now) -> list[PublishedArtifact]:
             filename="jepx_intraday.csv",
             observation_column="delivery_date",
             stale_after_days=4,
-            frame=intraday,
-        ),
+            frame=fetch_jepx_intraday_year(jepx_fiscal_year(now)),
+        )
+    ]
+
+
+def collect_jepx_baseload(now) -> list[PublishedArtifact]:
+    year = jepx_fiscal_year(now)
+    frames = [fetch_jepx_baseload_year(value) for value in (year - 1, year)]
+    # Next year's auctions start during the current year, so that file may not exist yet.
+    frames.append(fetch_jepx_baseload_year(year + 1, missing_ok=True))
+    return [
         PublishedArtifact(
             dataset_id="jepx_baseload",
             label="JEPX baseload",
@@ -240,8 +255,8 @@ def collect_jepx_market(now) -> list[PublishedArtifact]:
             filename="jepx_baseload.csv",
             observation_column="trade_date",
             stale_after_days=180,
-            frame=baseload,
-        ),
+            frame=pd.concat([frame for frame in frames if not frame.empty], ignore_index=True),
+        )
     ]
 
 
@@ -314,14 +329,24 @@ def build_default_collectors(now, selected: set[str] | None = None) -> dict[str,
     unknown = requested.difference(COLLECTOR_ORDER)
     if unknown:
         raise ValueError(f"Unknown public-data collectors: {', '.join(sorted(unknown))}")
-    factories: dict[str, Callable[[], list[PublishedArtifact]]] = {
-        "weather": lambda: collect_weather(now),
-        "news": collect_news,
-        "jepx_market": lambda: collect_jepx_market(now),
-        "offer_stack": collect_offer_stack,
-        "supply_mix": lambda: collect_supply_mix(now),
+    # Each JEPX dataset collects separately so one unavailable file cannot block the others.
+    lanes: dict[str, dict[str, Callable[[], list[PublishedArtifact]]]] = {
+        "weather": {"weather": lambda: collect_weather(now)},
+        "news": {"news": collect_news},
+        "jepx_market": {
+            "jepx_spot": lambda: collect_jepx_spot(now),
+            "jepx_intraday": lambda: collect_jepx_intraday(now),
+            "jepx_baseload": lambda: collect_jepx_baseload(now),
+        },
+        "offer_stack": {"offer_stack": collect_offer_stack},
+        "supply_mix": {"supply_mix": lambda: collect_supply_mix(now)},
     }
-    return {name: factories[name] for name in COLLECTOR_ORDER if name in requested}
+    return {
+        name: collector
+        for lane in COLLECTOR_ORDER
+        if lane in requested
+        for name, collector in lanes[lane].items()
+    }
 
 
 def _read_seed_frame(path: Path, parse_dates: tuple[str, ...], normalizer=None) -> pd.DataFrame:
