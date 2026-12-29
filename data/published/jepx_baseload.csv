@@ -23,3 +23,7 @@ fiscal_year,product_name,area,trade_date,clearing_price_jpy_kwh,volume_mw,source
 2026,BY2604B3,Tokyo,2026-01-30,12.39,2.9,JEPX public baseload CSV
 2026,BY2604B6,Kansai,2026-01-30,11.15,2.8,JEPX public baseload CSV
 2026,BY2604B9,Kyushu,2026-01-30,,,JEPX public baseload CSV
+2027,BY2702B3,Tokyo,2026-10-16,18.03,89.0,JEPX public baseload CSV
+2027,BY2702B6,Kansai,2026-10-16,13.1,233.5,JEPX public baseload CSV
+2027,BY2703B3,Tokyo,2026-11-25,19.26,389.6,JEPX public baseload CSV
+2027,BY2703B6,Kansai,2026-11-25,15.6,209.2,JEPX public baseload CSV
