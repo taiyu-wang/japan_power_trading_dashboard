@@ -21,6 +21,7 @@ _FRESHNESS_GROUPS = [
         "JEPX",
         {
             "jepx_spot_daily",
+            "jepx_spot_half_hourly",
             "jepx_intraday",
             "jepx_baseload",
             "jepx_offer_stack_depth",
@@ -29,6 +30,7 @@ _FRESHNESS_GROUPS = [
     ),
     ("Supply", {"supply_mix", "supply_mix_daily_shape", "supply_mix_residual_thermal"}),
     ("Weather", {"weather"}),
+    ("Forecast issued", {"weather_forecast"}),
     ("News", {"news"}),
 ]
 _STATUS_PRIORITY = {"unavailable": 4, "stale": 3, "partial": 2, "delayed": 1, "current": 0}

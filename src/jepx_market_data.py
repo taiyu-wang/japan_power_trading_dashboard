@@ -22,13 +22,34 @@ INTRADAY_RENAME = {
     "約定件数": "number_of_contracts",
 }
 
+# North to south, as JEPX lists them.
+SPOT_AREAS = {
+    "Hokkaido": "北海道",
+    "Tohoku": "東北",
+    "Tokyo": "東京",
+    "Chubu": "中部",
+    "Hokuriku": "北陸",
+    "Kansai": "関西",
+    "Chugoku": "中国",
+    "Shikoku": "四国",
+    "Kyushu": "九州",
+}
+
 SPOT_RENAME = {
     "受渡日": "delivery_date",
     "時刻コード": "time_code",
     "システムプライス(円/kWh)": "system_price_jpy_kwh",
-    "エリアプライス東京(円/kWh)": "tokyo_price_jpy_kwh",
-    "エリアプライス関西(円/kWh)": "kansai_price_jpy_kwh",
+    **{f"エリアプライス{name}(円/kWh)": f"{area.lower()}_price_jpy_kwh" for area, name in SPOT_AREAS.items()},
+    "売り入札量(kWh)": "sell_bid_volume_kwh",
+    "買い入札量(kWh)": "buy_bid_volume_kwh",
+    "約定総量(kWh)": "contracted_volume_kwh",
 }
+
+SPOT_PRICE_MARKETS = {
+    "system_price_jpy_kwh": ("JEPX_SYSTEM", "Japan"),
+    **{f"{area.lower()}_price_jpy_kwh": (f"JEPX_{area.upper()}", area) for area in SPOT_AREAS},
+}
+SPOT_VOLUME_COLUMNS = ["sell_bid_volume_kwh", "buy_bid_volume_kwh", "contracted_volume_kwh"]
 
 BASELOAD_RENAME = {
     "商品名": "product_name",
@@ -65,13 +86,13 @@ def normalize_jepx_spot(df: pd.DataFrame) -> pd.DataFrame:
         raise ValueError(f"JEPX spot data is missing required columns: {', '.join(missing)}")
     out["delivery_date"] = pd.to_datetime(out["delivery_date"], errors="coerce").dt.tz_localize(None)
     out["time_code"] = pd.to_numeric(out["time_code"], errors="coerce").astype("Int64")
-    price_columns = ["system_price_jpy_kwh", "tokyo_price_jpy_kwh", "kansai_price_jpy_kwh"]
-    for column in price_columns:
+    price_columns = list(SPOT_PRICE_MARKETS)
+    for column in [*price_columns, *SPOT_VOLUME_COLUMNS]:
         out[column] = pd.to_numeric(out[column], errors="coerce")
     out = out.dropna(subset=["delivery_date", "time_code", *price_columns]).copy()
     out["time_code"] = out["time_code"].astype(int)
     out["source"] = "JEPX public day-ahead spot summary CSV"
-    return out[["delivery_date", "time_code", *price_columns, "source"]].sort_values(
+    return out[["delivery_date", "time_code", *price_columns, *SPOT_VOLUME_COLUMNS, "source"]].sort_values(
         ["delivery_date", "time_code"]
     ).reset_index(drop=True)
 
@@ -107,17 +128,32 @@ def _standardized_power_history(
 def daily_jepx_spot_prices(spot: pd.DataFrame) -> pd.DataFrame:
     if spot.empty:
         return _standardized_power_history(pd.DataFrame(), {}, contract="day-ahead physical")
-    price_columns = ["system_price_jpy_kwh", "tokyo_price_jpy_kwh", "kansai_price_jpy_kwh"]
-    daily = spot.groupby("delivery_date", as_index=False)[price_columns].mean()
-    return _standardized_power_history(
-        daily,
-        {
-            "system_price_jpy_kwh": ("JEPX_SYSTEM", "Japan"),
-            "tokyo_price_jpy_kwh": ("JEPX_TOKYO", "Tokyo"),
-            "kansai_price_jpy_kwh": ("JEPX_KANSAI", "Kansai"),
-        },
-        contract="day-ahead physical",
-    )
+    markets = {column: market for column, market in SPOT_PRICE_MARKETS.items() if column in spot}
+    daily = spot.groupby("delivery_date", as_index=False)[list(markets)].mean()
+    return _standardized_power_history(daily, markets, contract="day-ahead physical")
+
+
+def time_code_label(time_code: int) -> str:
+    """Start time of a half-hour block: 1 is 00:00, 48 is 23:30."""
+    minutes = (int(time_code) - 1) * 30
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def official_spot_price(spot: pd.DataFrame, delivery_date, time_code: int, area_group: str) -> float | None:
+    """Published price for one block. A group has one price only if all its areas cleared together."""
+    if spot.empty:
+        return None
+    areas = ["system"] if area_group == "System Price" else [area.strip().lower() for area in area_group.split("/")]
+    columns = [f"{area}_price_jpy_kwh" for area in areas]
+    if not set(columns).issubset(spot.columns):
+        return None
+    block = spot[spot["delivery_date"].eq(pd.Timestamp(delivery_date)) & spot["time_code"].eq(time_code)]
+    if block.empty:
+        return None
+    prices = block.iloc[0][columns].astype(float)
+    if prices.isna().any() or prices.max() - prices.min() > 0.005:
+        return None
+    return float(prices.iloc[0])
 
 
 def daily_jepx_intraday_prices(intraday: pd.DataFrame) -> pd.DataFrame:

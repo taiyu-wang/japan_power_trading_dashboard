@@ -14,6 +14,7 @@ from .config import (
     JEPX_OFFER_STACK_CURVES_COMPACT_PATH,
     JEPX_OFFER_STACK_DEPTH_PATH,
     JEPX_OFFER_STACK_LATEST_MONTH_PATH,
+    JEPX_SPOT_HALF_HOURLY_PATH,
     MARKET_MAPPING_PATH,
     NEWS_EVENTS_PATH,
     PUBLISHED_ARTIFACTS,
@@ -32,7 +33,7 @@ from .jepx_market_data import daily_jepx_intraday_prices, normalize_jepx_baseloa
 from .power_futures import normalize_power_futures
 from .published_data import load_published_csv
 from .supply_mix import normalize_generation_mix
-from .weather import fetch_open_meteo_daily_temperatures, normalize_weather_data
+from .weather import fetch_open_meteo_daily_temperatures, fetch_open_meteo_forecast, normalize_weather_data
 
 
 HISTORICAL_COLUMNS = ["date", "market", "region", "asset_class", "frequency", "contract", "price", "currency", "unit"]
@@ -248,6 +249,21 @@ def get_weather_temperatures(use_live: bool = False, start_date=None, end_date=N
         return load_weather_temperatures(), [f"Live weather refresh failed, using bundled sample weather: {exc}"], "Bundled sample weather CSV"
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def load_live_weather_forecast() -> pd.DataFrame:
+    return fetch_open_meteo_forecast(pd.Timestamp.now(tz="UTC"))
+
+
+def get_weather_forecast(use_live: bool = False) -> pd.DataFrame:
+    """Empty when unavailable: an old forecast is worse than none, so there is no bundled copy."""
+    try:
+        if use_live:
+            return load_live_weather_forecast()
+        return load_published_csv(PUBLISHED_ARTIFACTS["weather_forecast"], parse_dates=("issued_date", "date"))
+    except Exception:
+        return pd.DataFrame()
+
+
 @st.cache_data(show_spinner=False)
 def load_generation_mix(path: str | Path = SUPPLY_MIX_PATH) -> pd.DataFrame:
     return normalize_generation_mix(pd.read_csv(path))
@@ -439,6 +455,20 @@ def get_jepx_offer_stack(use_live: bool = False, days: int = 31) -> tuple[pd.Dat
 
 def load_uploaded_jepx_offer_stack(uploaded_file) -> pd.DataFrame:
     return normalize_jepx_offer_stack_upload(pd.read_csv(uploaded_file))
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def load_jepx_spot_half_hourly(
+    path: str | Path = JEPX_SPOT_HALF_HOURLY_PATH,
+    use_published: bool | None = None,
+) -> pd.DataFrame:
+    return _published_or_local_csv(
+        path=path,
+        default_path=JEPX_SPOT_HALF_HOURLY_PATH,
+        artifact=PUBLISHED_ARTIFACTS["jepx_spot_half_hourly"],
+        parse_dates=("delivery_date",),
+        use_published=use_published,
+    )
 
 
 @st.cache_data(ttl=900, show_spinner=False)

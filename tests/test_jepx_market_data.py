@@ -11,15 +11,19 @@ from src.jepx_market_data import (
     normalize_jepx_baseload,
     normalize_jepx_intraday,
     normalize_jepx_spot,
+    official_spot_price,
+    time_code_label,
 )
 
 
 def test_normalize_jepx_spot_translates_public_csv_schema():
     raw = pd.read_csv(
         StringIO(
-            "受渡日,時刻コード,売り入札量(kWh),買い入札量(kWh),約定総量(kWh),"
-            "システムプライス(円/kWh),エリアプライス東京(円/kWh),エリアプライス関西(円/kWh)\n"
-            "2026/07/01,1,27474550,22189150,17741050,17.75,20.15,9.47\n"
+            "受渡日,時刻コード,売り入札量(kWh),買い入札量(kWh),約定総量(kWh),システムプライス(円/kWh),"
+            "エリアプライス北海道(円/kWh),エリアプライス東北(円/kWh),エリアプライス東京(円/kWh),"
+            "エリアプライス中部(円/kWh),エリアプライス北陸(円/kWh),エリアプライス関西(円/kWh),"
+            "エリアプライス中国(円/kWh),エリアプライス四国(円/kWh),エリアプライス九州(円/kWh)\n"
+            "2026/07/01,1,27474550,22189150,17741050,17.75,17.8,20.1,20.15,20.61,9.5,9.47,9.4,9.3,8.78\n"
         )
     )
 
@@ -30,6 +34,11 @@ def test_normalize_jepx_spot_translates_public_csv_schema():
     assert out.iloc[0]["system_price_jpy_kwh"] == 17.75
     assert out.iloc[0]["tokyo_price_jpy_kwh"] == 20.15
     assert out.iloc[0]["kansai_price_jpy_kwh"] == 9.47
+    assert out.iloc[0]["hokkaido_price_jpy_kwh"] == 17.8
+    assert out.iloc[0]["kyushu_price_jpy_kwh"] == 8.78
+    assert out.iloc[0]["contracted_volume_kwh"] == 17741050
+    with pytest.raises(ValueError, match="kyushu"):
+        normalize_jepx_spot(raw.drop(columns="エリアプライス九州(円/kWh)"))
 
 
 def test_daily_jepx_spot_prices_returns_standardized_market_history():
@@ -137,3 +146,26 @@ def test_unpublished_baseload_file_is_empty_only_when_allowed(monkeypatch):
     assert jepx_market_data.fetch_jepx_baseload_year(2027, missing_ok=True).empty
     with pytest.raises(ValueError):
         jepx_market_data.fetch_jepx_baseload_year(2027)
+
+
+def test_official_price_matches_the_area_group_or_stays_unknown():
+    spot = pd.DataFrame(
+        {
+            "delivery_date": pd.to_datetime(["2026-12-29"]),
+            "time_code": [37],
+            "system_price_jpy_kwh": [26.98],
+            "tokyo_price_jpy_kwh": [27.5],
+            "tohoku_price_jpy_kwh": [27.5],
+            "kansai_price_jpy_kwh": [18.55],
+        }
+    )
+    day = pd.Timestamp("2026-12-29")
+    assert official_spot_price(spot, day, 37, "System Price") == 26.98
+    assert official_spot_price(spot, day, 37, "Tohoku / Tokyo") == 27.5
+    assert official_spot_price(spot, day, 37, "Tokyo / Kansai") is None  # members cleared apart
+    assert official_spot_price(spot, day, 36, "System Price") is None
+    assert official_spot_price(pd.DataFrame(), day, 37, "System Price") is None
+
+
+def test_time_codes_are_labelled_with_their_start_time():
+    assert [time_code_label(code) for code in (1, 37, 48)] == ["00:00", "18:00", "23:30"]

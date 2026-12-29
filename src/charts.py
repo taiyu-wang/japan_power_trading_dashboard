@@ -5,6 +5,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from .config import MARKET_COLORS
+from .jepx_market_data import SPOT_AREAS, time_code_label
 from .market_context import MARKET_LABELS
 
 
@@ -688,6 +689,43 @@ def intraday_convergence_chart(df: pd.DataFrame, title: str = "Day-Ahead vs Intr
         legend_title_text="",
     )
     return apply_terminal_layout(fig, height=430)
+
+
+def _price_heatmap(pivot: pd.DataFrame, title: str, height: int) -> go.Figure:
+    # One hue, light to dark; the 98th percentile caps the scale so one spike cannot flatten the rest.
+    fig = px.imshow(pivot, aspect="auto", color_continuous_scale="Blues", zmin=0,
+                    zmax=max(1.0, float(np.nanpercentile(pivot.to_numpy(dtype=float), 98))),
+                    title=title, template=PLOT_TEMPLATE)
+    fig.update_traces(hovertemplate="%{y} | %{x}<br>%{z:.2f} JPY/kWh<extra></extra>")
+    fig.update_layout(xaxis_title="", yaxis_title="")
+    fig.update_coloraxes(colorbar_title="JPY/kWh")
+    return apply_terminal_layout(fig, height=height)
+
+
+def area_price_heatmap(spot: pd.DataFrame, delivery_date) -> go.Figure:
+    day = spot[spot["delivery_date"].eq(pd.Timestamp(delivery_date))].sort_values("time_code")
+    columns = {"system_price_jpy_kwh": "System", **{f"{area.lower()}_price_jpy_kwh": area for area in SPOT_AREAS}}
+    pivot = day.set_index(day["time_code"].map(time_code_label))[list(columns)].rename(columns=columns).T
+    return _price_heatmap(pivot, f"Half-hourly price by area, {pd.Timestamp(delivery_date):%d %b %Y}", 380)
+
+
+def spot_price_history_heatmap(spot: pd.DataFrame, area: str) -> go.Figure:
+    pivot = spot.pivot_table(index="time_code", columns="delivery_date", values=f"{area.lower()}_price_jpy_kwh")
+    pivot.index = pivot.index.map(time_code_label)
+    return _price_heatmap(pivot, f"{area} half-hourly price by delivery date", 460)
+
+
+def temperature_forecast_chart(past: pd.DataFrame, forecast: pd.DataFrame, today) -> go.Figure:
+    fig = go.Figure()
+    for region, color in (("Tokyo", MARKET_COLORS["TOKYO_TEMP"]), ("Kansai", MARKET_COLORS["KANSAI_TEMP"])):
+        for frame, label, dash in ((past, "past", "solid"), (forecast, "forecast", "dot")):
+            part = frame[frame["region"].eq(region)].sort_values("date")
+            if not part.empty:
+                fig.add_trace(go.Scatter(x=part["date"], y=part["temperature_mean_c"], mode="lines", name=f"{region} {label}",
+                                         line=dict(color=color, width=2, dash=dash), hovertemplate="%{y:.1f} deg C"))
+    fig.add_vline(x=pd.Timestamp(today), line=dict(color=REFERENCE_LINE, width=1))
+    fig.update_layout(title="Daily mean temperature: past and forecast", hovermode="x unified", yaxis_title="deg C", xaxis_title="")
+    return apply_terminal_layout(fig, height=380)
 
 
 def intraday_liquidity_heatmap(df: pd.DataFrame, value: str = "total_volume_kwh", title: str = "Intraday Liquidity by Product") -> go.Figure:

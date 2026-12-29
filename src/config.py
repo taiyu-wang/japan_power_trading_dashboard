@@ -17,6 +17,7 @@ NEWS_EVENTS_PATH = DATA_DIR / "sample_power_news.csv"
 JEPX_OFFER_STACK_LATEST_MONTH_PATH = DATA_DIR / "raw" / "jepx_offer_stack_latest_1m.csv"
 JEPX_OFFER_STACK_DEPTH_PATH = DATA_DIR / "processed" / "jepx_offer_stack_depth.csv"
 JEPX_OFFER_STACK_CURVES_COMPACT_PATH = DATA_DIR / "processed" / "jepx_offer_stack_curves_compact.csv"
+JEPX_SPOT_HALF_HOURLY_PATH = DATA_DIR / "jepx_spot_half_hourly_snapshot.csv"
 JEPX_INTRADAY_PATH = DATA_DIR / "processed" / "jepx_intraday_latest.csv"
 JEPX_BASELOAD_PATH = DATA_DIR / "processed" / "jepx_baseload_market.csv"
 DATA_MANIFEST_PATH = DATA_DIR / "data_manifest.json"
@@ -28,10 +29,12 @@ PUBLIC_DATA_BASE_URL = os.getenv(
 
 PUBLISHED_ARTIFACTS = {
     "weather": "weather_temperatures.csv",
+    "weather_forecast": "weather_forecast.csv",
     "fx_crude_daily": "fx_crude_daily.csv",
     "fuel_monthly": "fuel_monthly.csv",
     "news": "power_news.csv",
     "jepx_spot_daily": "jepx_spot_daily.csv",
+    "jepx_spot_half_hourly": "jepx_spot_half_hourly.csv",
     "jepx_intraday": "jepx_intraday.csv",
     "jepx_baseload": "jepx_baseload.csv",
     "jepx_offer_stack_depth": "jepx_offer_stack_depth.csv",
@@ -57,6 +60,13 @@ MARKET_COLORS = {
     "JEPX_INTRADAY": "#4F86F7",
     "JEPX_TOKYO": "#D65F5F",
     "JEPX_KANSAI": "#008A66",
+    "JEPX_HOKKAIDO": "#4F86F7",
+    "JEPX_TOHOKU": "#7B61FF",
+    "JEPX_CHUBU": "#D39B36",
+    "JEPX_HOKURIKU": "#00A6A6",
+    "JEPX_CHUGOKU": "#C05A8A",
+    "JEPX_SHIKOKU": "#9A6B3F",
+    "JEPX_KYUSHU": "#2F5F9E",
     "JAPAN_POWER_FUTURES": "#2563EB",
     "TOKYO_TEMP": "#E45757",
     "KANSAI_TEMP": "#0AA06E",

@@ -5,11 +5,11 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from src.charts import intraday_convergence_chart, intraday_liquidity_heatmap, line_chart, spread_chart
+from src.charts import area_price_heatmap, intraday_convergence_chart, intraday_liquidity_heatmap, line_chart, spot_price_history_heatmap, spread_chart
 from src.config import MARKET_NOTES
-from src.data_loader import get_historical_prices as load_historical_prices, load_jepx_intraday
+from src.data_loader import get_historical_prices as load_historical_prices, load_jepx_intraday, load_jepx_spot_half_hourly
 from src.indicators import detect_spikes, spread_suite
-from src.jepx_market_data import intraday_liquidity_by_day
+from src.jepx_market_data import SPOT_AREAS, intraday_liquidity_by_day
 from src.preprocessing import prepare_historical
 from src.utils import analysis_window, configure_page, dataframe_with_dates, download_button, page_header
 
@@ -21,7 +21,7 @@ power = df[df["asset_class"] == "Power"]
 if power.empty:
     st.warning("No power observations in the active history. Restore public data or upload power prices.")
     st.stop()
-markets = [m for m in ["JEPX_SYSTEM", "JEPX_TOKYO", "JEPX_KANSAI", "JEPX_INTRADAY", "JAPAN_POWER_FUTURES"] if m in set(power["market"])]
+markets = [m for m in ["JEPX_SYSTEM", "JEPX_TOKYO", "JEPX_KANSAI", "JEPX_INTRADAY", *[f"JEPX_{area.upper()}" for area in SPOT_AREAS if area not in {"Tokyo", "Kansai"}], "JAPAN_POWER_FUTURES"] if m in set(power["market"])]
 with st.sidebar:
     st.header("Power Console")
     selected = st.multiselect("Power markets", markets, default=markets[:4])
@@ -39,7 +39,7 @@ page_header(
     "Power & Liquidity",
     "JEPX regional prices, basis, intraday liquidity and convergence.",
     {
-        "Power prices": " / ".join(sorted(filtered.get("source_type", pd.Series("unverified", index=filtered.index)).unique())),
+        "Power prices": " / ".join(sorted(filtered.get("source", pd.Series("unverified", index=filtered.index)).unique())),
         "JEPX intraday": "Official JEPX public intraday CSV" if not intraday.empty else "No JEPX intraday CSV",
     },
 )
@@ -53,6 +53,21 @@ if "JAPAN_POWER_FUTURES" in selected:
 
 st.markdown("### Price Stack")
 st.plotly_chart(line_chart(filtered, "date", "price", "market", "Japan Power Price Stack", "JPY/kWh"), width="stretch")
+
+st.markdown("### Half-Hourly Area Prices")
+spot = load_jepx_spot_half_hourly()
+spot_window = spot[spot["delivery_date"].dt.date.between(start, end)] if not spot.empty else spot
+if spot_window.empty:
+    st.info("No half-hourly prices in this period. The dashboard keeps the latest 92 delivery days.")
+else:
+    st.caption(
+        f"Half-hourly prices cover {spot_window['delivery_date'].min():%d %b %Y} to {spot_window['delivery_date'].max():%d %b %Y}. "
+        "Areas with different colours in the same block cleared at different prices. The darkest shade covers the top 2% of prices; hover for exact values."
+    )
+    st.plotly_chart(area_price_heatmap(spot_window, spot_window["delivery_date"].max()), width="stretch")
+    heatmap_area = st.selectbox("Heatmap area", ["System", *SPOT_AREAS])
+    st.plotly_chart(spot_price_history_heatmap(spot_window, heatmap_area), width="stretch")
+    download_button(spot_window, "jepx_half_hourly_prices.csv", "Export half-hourly prices CSV")
 
 spreads = spread_suite(filtered)
 st.markdown("### Basis and Intraday")

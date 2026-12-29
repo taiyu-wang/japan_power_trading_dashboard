@@ -80,7 +80,9 @@ This refreshes synthetic fallback files:
 - `data/market_mapping.csv`
 
 The sample price, curve and futures files are not shown on any page. If the published data cannot be reached,
-prices fall back to `data/public_history_snapshot.csv`, a dated copy of real public data.
+prices fall back to `data/public_history_snapshot.csv` and `data/jepx_spot_half_hourly_snapshot.csv`, dated copies
+of real public data. `public_history_snapshot.csv` is also the only source of JEPX prices before April of the previous
+fiscal year, because the daily refresh publishes two fiscal years. The forecast has no bundled copy.
 
 Run tests before committing refreshed sample files.
 

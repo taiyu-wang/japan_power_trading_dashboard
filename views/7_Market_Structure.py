@@ -20,7 +20,9 @@ from src.data_loader import (
     get_jepx_offer_stack,
     load_jepx_offer_stack_compact_curves,
     load_jepx_offer_stack_depth,
+    load_jepx_spot_half_hourly,
 )
+from src.jepx_market_data import official_spot_price
 from src.offer_stack import (
     build_offer_stack_signal_payload,
     calculate_offer_stack_depth,
@@ -263,18 +265,20 @@ read_tab, shift_tab, spread_tab, data_tab = st.tabs(["Stack Read", "Curve Shift"
 
 with read_tab:
     st.markdown("### Market Read")
-    top = st.columns(4)
+    official = official_spot_price(load_jepx_spot_half_hourly(), row["delivery_date"], int(row["time_code"]), area_group)
+    top = st.columns(5)
     top[0].metric("Estimated Clearing", f"{row['clearing_price_estimate']:.2f} JPY/kWh")
-    top[1].metric("Upside Depth", f"{row['upside_depth_mw']:,.0f} MW")
-    top[2].metric("Downside Depth", f"{row['downside_depth_mw']:,.0f} MW")
-    top[3].metric("Stack Read", row["stack_regime"])
+    top[1].metric("Official JEPX Price", "n/a" if official is None else f"{official:.2f} JPY/kWh")
+    top[2].metric("Upside Depth", f"{row['upside_depth_mw']:,.0f} MW")
+    top[3].metric("Downside Depth", f"{row['downside_depth_mw']:,.0f} MW")
+    top[4].metric("Stack Read", row["stack_regime"])
 
     signal_lines = "".join(f"<li>{line}</li>" for line in _signal_interpretation(row, scenarios, spread_row))
     st.markdown(f"<div class='desk-panel'><b>Stack-derived signal interpretation</b><ul>{signal_lines}</ul></div>", unsafe_allow_html=True)
 
     st.markdown("### Bidding Curve")
     st.caption(
-        "Sell and buy curves are cumulative public bidding curves. The clearing marker is an estimated curve crossing and should be reconciled with official JEPX price data."
+        "Sell and buy curves are cumulative public bidding curves. The clearing marker is an estimated curve crossing; the official JEPX price for the same block is shown above."
     )
     st.plotly_chart(
         offer_stack_curve_chart(curve, f"{area_group} Bidding Curve | {selected_date.date()} | Product {time_code}"),

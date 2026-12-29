@@ -27,6 +27,8 @@ The scheduled public-data workflow completed with ten current artifacts and no c
 | Japan power news | 2026-06-25 | Scheduled daily | Public JEPX/OCCTO and related market context |
 | JEPX baseload auction | 2026-01-30 | Scheduled daily check | Event-driven public auction history |
 | USD/JPY and Brent | 2026-12-22 | Scheduled daily check | FRED (Federal Reserve, US EIA); released in batches several days later |
+| JEPX nine-area prices | 2026-12-30 | Scheduled daily | Daily averages from April 2023; half-hourly prices and volumes for the latest 92 delivery days |
+| Temperature forecast | Issued 2026-12-29 | Scheduled daily | Open-Meteo, 16 days; hidden when more than two days old and never used in alerts |
 | Asia LNG and Australian coal | 2026-11-01 | Scheduled daily check | FRED (IMF); monthly averages, used only as a cost guide |
 | JKM/coal/Japan power forward marks | None | Upload required | No synthetic curve is shown; licensed settlement required |
 | Brent/JCC-derived forward screen | 2026-07-02 | Optional on-demand | Public Brent plus derived JCC/JCC-linked proxy |

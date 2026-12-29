@@ -9,7 +9,10 @@ MARKET_LABELS = {
     "JCC_LINKED_LNG": "Oil-linked LNG", "DES_JAPAN_LNG": "DES Japan LNG",
     "NEWCASTLE_COAL": "Newcastle coal", "CFR_JAPAN_COAL": "CFR Japan coal",
     "JEPX_SYSTEM": "JEPX system", "JEPX_TOKYO": "Tokyo power",
-    "JEPX_KANSAI": "Kansai power", "JEPX_INTRADAY": "JEPX intraday",
+    "JEPX_KANSAI": "Kansai power", "JEPX_HOKKAIDO": "Hokkaido power",
+    "JEPX_TOHOKU": "Tohoku power", "JEPX_CHUBU": "Chubu power",
+    "JEPX_HOKURIKU": "Hokuriku power", "JEPX_CHUGOKU": "Chugoku power",
+    "JEPX_SHIKOKU": "Shikoku power", "JEPX_KYUSHU": "Kyushu power", "JEPX_INTRADAY": "JEPX intraday",
     "JAPAN_POWER_FUTURES": "Japan power futures", "USDJPY": "USD/JPY",
 }
 

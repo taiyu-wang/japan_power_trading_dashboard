@@ -236,5 +236,8 @@ def test_default_views_never_load_synthetic_prices_or_curves(monkeypatch):
     load_historical_prices.clear()
     assert set(history["source_type"]) == {"public"}
     assert {"JEPX_SYSTEM", "USDJPY", "BRENT", "ASIA_LNG", "NEWCASTLE_COAL"} <= set(history["market"])
+    areas = {"HOKKAIDO", "TOHOKU", "TOKYO", "CHUBU", "HOKURIKU", "KANSAI", "CHUGOKU", "SHIKOKU", "KYUSHU"}
+    assert {f"JEPX_{area}" for area in areas} <= set(history["market"])
+    assert history.loc[history["market"].eq("JEPX_KYUSHU"), "date"].min() == pd.Timestamp("2023-04-01")
     assert get_forward_curves(False)[0].empty
     assert get_forward_curves(True)[0].empty

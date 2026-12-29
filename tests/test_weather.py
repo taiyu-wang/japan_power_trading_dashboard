@@ -7,6 +7,8 @@ from src.sample_data import generate_weather_data
 from src.weather import (
     calculate_degree_days,
     fetch_open_meteo_daily_temperatures,
+    fetch_open_meteo_forecast,
+    forecast_after_history,
     normalize_weather_data,
     weather_power_join,
     weather_spread,
@@ -115,3 +117,23 @@ def test_open_meteo_fetch_drops_incomplete_api_rows(monkeypatch):
     assert len(out) == 2
     assert out["date"].eq(pd.Timestamp("2026-06-29")).all()
     assert set(out["region"]) == {"Tokyo", "Kansai"}
+
+
+def test_forecast_is_dated_and_starts_after_past_weather(monkeypatch):
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            days = [str(day.date()) for day in pd.date_range("2026-12-22", periods=4)]
+            return {"daily": {"time": days, "temperature_2m_mean": [4, 5, 6, None],
+                              "temperature_2m_max": [8, 9, 10, None], "temperature_2m_min": [1, 2, 3, None]}}
+
+    monkeypatch.setattr("src.weather.requests.get", lambda *args, **kwargs: Response())
+    forecast = fetch_open_meteo_forecast(pd.Timestamp("2026-12-23 16:00", tz="UTC"))
+    assert forecast["issued_date"].eq(pd.Timestamp("2026-12-24")).all()  # already the 24th in Japan
+    assert len(forecast) == 6
+    past = pd.DataFrame({"date": pd.to_datetime(["2026-12-22"] * 2), "region": ["Tokyo", "Kansai"]})
+    shown = forecast_after_history(forecast, past, as_of="2026-12-25")
+    assert shown["date"].min() == pd.Timestamp("2026-12-23")
+    assert forecast_after_history(forecast, past, as_of="2026-12-28").empty

@@ -105,7 +105,7 @@ def test_run_collectors_keeps_previous_record_when_one_collector_fails(tmp_path)
 def test_build_default_collectors_filters_requested_lanes():
     collectors = build_default_collectors(NOW, selected={"weather", "news"})
 
-    assert list(collectors) == ["weather", "news"]
+    assert list(collectors) == ["weather", "weather_forecast", "news"]
 
 
 def test_collect_supply_mix_publishes_complete_month_and_latest_complete_day(monkeypatch):
@@ -224,7 +224,7 @@ def test_jepx_market_lane_isolates_a_failing_dataset(monkeypatch, tmp_path):
 
     manifest = run_collectors(build_default_collectors(NOW, {"jepx_market"}), tmp_path, now=NOW)
 
-    assert {record["dataset_id"] for record in manifest["datasets"]} == {"jepx_spot_daily", "jepx_intraday"}
+    assert {record["dataset_id"] for record in manifest["datasets"]} == {"jepx_spot_daily", "jepx_spot_half_hourly", "jepx_intraday"}
     assert manifest["warnings"] == ["jepx_baseload collector failed: RuntimeError."]
 
 
@@ -252,3 +252,17 @@ def test_fuel_fx_lane_isolates_daily_and_monthly_series(monkeypatch, tmp_path):
     manifest = run_collectors(build_default_collectors(NOW, {"fuel_fx"}), tmp_path, now=NOW)
     assert [(r["dataset_id"], r["status"]) for r in manifest["datasets"]] == [("fx_crude_daily", "current")]
     assert manifest["warnings"] == ["fuel_monthly collector failed: RuntimeError."]
+
+
+def test_spot_publishes_daily_history_and_a_bounded_half_hourly_file(monkeypatch):
+    def spot(year):
+        dates = pd.date_range(f"{year}-04-01", periods=200)
+        return pd.DataFrame({"delivery_date": dates, "time_code": 1, "system_price_jpy_kwh": 10.0,
+                             "hokkaido_price_jpy_kwh": 11.0, "source": "JEPX"})
+
+    monkeypatch.setattr("src.public_data_pipeline.fetch_jepx_spot_fiscal_year", spot)
+    daily, half_hourly = collect_jepx_spot(NOW)
+    assert set(daily.frame["market"]) == {"JEPX_SYSTEM", "JEPX_HOKKAIDO"}
+    assert half_hourly.dataset_id == "jepx_spot_half_hourly"
+    assert half_hourly.frame["delivery_date"].nunique() == 92
+    assert half_hourly.frame["delivery_date"].max() == daily.frame["date"].max()

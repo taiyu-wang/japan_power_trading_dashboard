@@ -19,6 +19,8 @@ from .config import (
 from .data_freshness import build_manifest, dataset_record, freshness_status
 from .fred import fetch_fred_markets
 from .jepx_market_data import (
+    SPOT_PRICE_MARKETS,
+    SPOT_VOLUME_COLUMNS,
     daily_jepx_spot_prices,
     fetch_jepx_baseload_year,
     fetch_jepx_intraday_year,
@@ -33,7 +35,7 @@ from .supply_mix_pipeline import (
     complete_half_hourly_days,
     fetch_tokyo_kansai_half_hourly_supply,
 )
-from .weather import fetch_open_meteo_daily_temperatures, normalize_weather_data
+from .weather import fetch_open_meteo_daily_temperatures, fetch_open_meteo_forecast, normalize_weather_data
 
 
 @dataclass(frozen=True)
@@ -191,6 +193,20 @@ def collect_weather(now) -> list[PublishedArtifact]:
     ]
 
 
+def collect_weather_forecast(now) -> list[PublishedArtifact]:
+    return [
+        PublishedArtifact(
+            dataset_id="weather_forecast",
+            label="Tokyo/Kansai temperature forecast",
+            source="Open-Meteo Forecast API",
+            filename="weather_forecast.csv",
+            observation_column="issued_date",
+            stale_after_days=2,
+            frame=fetch_open_meteo_forecast(now),
+        )
+    ]
+
+
 def collect_news() -> list[PublishedArtifact]:
     frame, _, sources = fetch_public_power_news_with_diagnostics()
     source = f"Public feeds: {', '.join(sources)}" if sources else "Public Japan power feeds"
@@ -213,6 +229,12 @@ def jepx_fiscal_year(now) -> int:
     return current.year if current.month >= 4 else current.year - 1
 
 
+def half_hourly_spot_window(spot: pd.DataFrame, days: int = 92) -> pd.DataFrame:
+    """Recent blocks only, so the file stays small enough to load with a page."""
+    columns = ["delivery_date", "time_code", *SPOT_PRICE_MARKETS, *SPOT_VOLUME_COLUMNS]
+    return trim_latest_days(spot[[column for column in columns if column in spot]], "delivery_date", days)
+
+
 def collect_jepx_spot(now) -> list[PublishedArtifact]:
     year = jepx_fiscal_year(now)
     spot = pd.concat([fetch_jepx_spot_fiscal_year(value) for value in (year - 1, year)], ignore_index=True)
@@ -225,7 +247,16 @@ def collect_jepx_spot(now) -> list[PublishedArtifact]:
             observation_column="date",
             stale_after_days=4,
             frame=daily_jepx_spot_prices(spot),
-        )
+        ),
+        PublishedArtifact(
+            dataset_id="jepx_spot_half_hourly",
+            label="JEPX half-hourly spot prices by area",
+            source="JEPX public day-ahead spot summary CSV",
+            filename="jepx_spot_half_hourly.csv",
+            observation_column="delivery_date",
+            stale_after_days=4,
+            frame=half_hourly_spot_window(spot),
+        ),
     ]
 
 
@@ -360,7 +391,7 @@ def build_default_collectors(now, selected: set[str] | None = None) -> dict[str,
         raise ValueError(f"Unknown public-data collectors: {', '.join(sorted(unknown))}")
     # Each JEPX dataset collects separately so one unavailable file cannot block the others.
     lanes: dict[str, dict[str, Callable[[], list[PublishedArtifact]]]] = {
-        "weather": {"weather": lambda: collect_weather(now)},
+        "weather": {"weather": lambda: collect_weather(now), "weather_forecast": lambda: collect_weather_forecast(now)},
         "news": {"news": collect_news},
         "jepx_market": {
             "jepx_spot": lambda: collect_jepx_spot(now),

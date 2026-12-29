@@ -1,10 +1,11 @@
 import pandas as pd
 import streamlit as st
-from src.charts import bar_chart, line_chart, temperature_power_chart
+from src.charts import bar_chart, line_chart, temperature_forecast_chart, temperature_power_chart
 from src.config import WEATHER_SOURCE_NOTE
-from src.data_loader import get_weather_temperatures, get_historical_prices as load_historical_prices
+from src.data_loader import get_weather_forecast, get_weather_temperatures, get_historical_prices as load_historical_prices
 from src.preprocessing import prepare_historical
-from src.weather import weather_power_join
+from src.market_context import japan_today
+from src.weather import forecast_after_history, weather_power_join
 from src.utils import analysis_window, download_button, page_header
 
 
@@ -33,6 +34,7 @@ def render_weather_seasonality(embedded: bool = False):
     weather, warnings, source_label = get_weather_temperatures(use_live_weather, start, end)
     for warning in warnings:
         st.warning(warning)
+    past_weather = weather[weather["region"].isin(regions)]
     weather = weather[weather["date"].dt.date.between(start, end) & weather["region"].isin(regions)]
     joined = weather_power_join(weather, power[power["date"].dt.date.between(start, end)])
 
@@ -44,6 +46,20 @@ def render_weather_seasonality(embedded: bool = False):
     if view == "Weather regime":
         st.markdown("### Weather Regime")
         st.caption(f"Weather source: {source_label}. Temperature is daily 2m mean in deg C; CDD base 22 deg C, HDD base 18 deg C.")
+        today = japan_today()
+        forecast = get_weather_forecast(use_live_weather)
+        if not forecast.empty:
+            forecast = forecast_after_history(forecast[forecast["region"].isin(regions)], past_weather, today)
+        if forecast.empty:
+            st.info("No current forecast. It is published with the daily refresh, or turn on Refresh Open-Meteo weather.")
+        else:
+            recent = past_weather[past_weather["date"].ge(today - pd.Timedelta(days=30))]
+            st.plotly_chart(temperature_forecast_chart(recent, forecast, today), width="stretch")
+            week = forecast[forecast["date"].between(today, today + pd.Timedelta(days=6))].groupby("region")["temperature_mean_c"].mean()
+            st.caption(
+                f"Open-Meteo forecast issued {forecast['issued_date'].max():%d %b %Y}. Dotted days before the vertical line are recent model estimates. "
+                + "Next 7 days: " + ", ".join(f"{region} {value:.1f} deg C" for region, value in week.items()) + ". Not used in alerts."
+            )
         if weather.empty:
             st.warning("No weather data for the selected filters.")
         else:
